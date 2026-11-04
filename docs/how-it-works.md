@@ -1,0 +1,84 @@
+# How it works
+
+This document is for contributors and the curious. It describes what flowmusic.app does under the hood and how `fmusic` copies it. None of these endpoints are official or documented, so they can change at any time.
+
+## Authentication
+
+```text
+fmusic auth login ──► real Chrome window ──► Google OAuth (Supabase) ──► cookie sb-sb-auth-token.N
+        │                                                                     │
+        └──────── reads + decodes cookie ◄────────────────────────────────────┘
+                     │
+                     ▼
+     exchanges refresh token at sb.flowmusic.app/auth/v1/token ──► session.json (own token pair)
+```
+
+- **Supabase sign-in.** flowmusic.app uses [Supabase Auth](https://supabase.com/docs/guides/auth) at `https://sb.flowmusic.app` with Google as the OAuth provider. The anon key is public; it's part of the site's JavaScript bundle.
+- **The session cookie.** The browser stores the session in chunked cookies `sb-sb-auth-token.0`, `.1`, … The joined value is `base64-<base64url JSON>` with `access_token` (a JWT, valid 1 hour), `refresh_token`, `expires_at` and `user`.
+- **Login.** `fmusic auth login` starts a persistent Chrome profile with the launch flags gflow-cli measured to pass Google's automation checks (`--disable-blink-features=AutomationControlled`, no `--enable-automation`). It polls the cookie jar until the session appears, then immediately exchanges the refresh token. That proves the token works and gives the CLI its own token pair.
+- **Refresh.** Supabase refresh tokens are **single-use**: every refresh returns a new pair. `TokenManager` refreshes 60 seconds before expiry, and on a 401 it refreshes once more. It does this under a file lock and re-reads the session file first, so concurrent `fmusic` processes never reuse a rotated token.
+
+## API
+
+All calls go to `https://www.flowmusic.app/__api/*`, a Next.js rewrite to the backend. The only header needed is `Authorization: Bearer <access_token>`.
+
+### Generating (chat mode)
+
+```text
+POST /conversation            {parts:[{content, part_kind:"user-prompt"}], client_context, model_name:"producer:standard", mode, conversation_id?}
+  → {job_id}
+GET  /messages/{job_id}/stream?last_id=0&tool_progress=true        (Server-Sent Events)
+  event: conversation_id   {id}
+  event: part              {index, status: start|delta|final, part:{part_kind: tool-call|tool-return|text, …}}
+  event: complete | generated-title | suggestion | final
+GET  /audio-create-song-status/{operation_id}  → {status: pending|complete|error, clip_id, error_type}
+POST /clips                   {clip_ids:[…]} → {clips:{id: {title, duration, lyrics, operation, wav_url, audio_url, image_url}}}
+```
+
+- **What the tool results look like.** The co-producer is an LLM agent that calls tools. `audio__create_song` returns `{clip_id, operation_id, title, estimated_time}`. Edit tools such as `audio__render_edit` return `{clip_outputs:[{clip_id, title}], operation_id}`.
+- **Where the audio lives.** Audio files are on public Google Cloud Storage (`storage.googleapis.com/producer-app-public/clips/<id>.wav|.m4a`).
+
+### Direct mode (`--direct`)
+
+```text
+POST /producer/tool-call  {conversation_id, part:{tool_name, args, tool_call_id, part_kind:"tool-call"}, client_context}
+  → {job_id}   (stream emits whole `message` events instead of `part` events)
+```
+
+- **Lyrics.** Lyrics are first registered with `lyrics__register {lyrics}`, which returns a `lyrics_id`. Then `audio__create_song {sound_prompt, lyrics_id}` is called. A `title` argument is rejected, so `fmusic` renames the clip afterwards.
+
+### Uploads
+
+```text
+POST /producer/upload-audio (multipart: file, file_type, filename)  → {clip_id, operation_id, …}
+GET  /producer/upload-audio/{clip_id}/upload-check-status?operation_id=…
+     → {status, decision: allowed|requires_vocal_removal|blocked, reason, has_vocals, has_cid_match}
+POST /producer/upload-audio/{clip_id}/confirm        {operation_id}
+POST /producer/upload-audio/{clip_id}/remove-vocals  {operation_id}
+```
+
+- **Attaching an upload to a message.** The upload goes in as a synthetic `synthetic__upload_audio` tool-call/tool-return pair in `parts`, followed by the user prompt.
+
+### Other endpoints
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /users/me`, `/subscription`, `/billing/credits`, `/models`, `/producer/access-granted` | Account |
+| `GET /clips/auth-user?limit&offset`, `PATCH /clips/{id}`, `POST /clips/delete` | Library |
+| `GET /stems/clip/{id}` | Splits on first call and returns `{stems:{vocals,drums,bass,other: base64 m4a}}` |
+| `GET /conversations`, `GET /conversations/{id}` | Conversations |
+
+## Code map
+
+| Module | Responsibility |
+|---|---|
+| `auth/session.py` | Cookie decoding, `Session`, `SessionStore` (file plus lock) |
+| `auth/supabase.py` | Token refresh, `TokenManager` |
+| `auth/browser_login.py` | One-time Playwright sign-in |
+| `api/client.py` | HTTP client: auth, retries, error mapping, all endpoints |
+| `api/sse.py` | SSE parser |
+| `api/generate.py` | Chat and direct generation, render polling, uploads |
+| `api/download.py` | Downloads (host allowlist), sidecar JSON, stems |
+| `cli.py` | Click commands |
+| `mcp_server.py` | MCP tools plus `mcp setup` |
+| `errors.py` | Typed errors to exit codes |

@@ -1,0 +1,54 @@
+id: 1793803333313-0
+event: begin
+data: {"data": {}}
+
+id: 1793803333323-0
+event: conversation_id
+data: {"id": "conv-0001"}
+
+id: 1793803333724-0
+event: part
+data: {"index": 1, "status": "final", "part": {"content": "A short upbeat lo-fi instrumental with mellow piano and soft drums, no vocals", "timestamp": "2026-11-04T14:42:13.211019Z", "part_kind": "user-prompt"}, "delta": ""}
+
+id: 1793803338457-0
+event: part
+data: {"index": 2, "status": "start", "part": {"tool_name": "audio__create_song", "args": {"sound_prompt": "Short upbeat lo-fi instrumental, mellow piano, 85 bpm"}, "tool_call_id": "pyd_ai_1", "id": null, "part_kind": "tool-call"}, "delta": ""}
+
+id: 1793803338478-0
+event: part
+data: {"index": 2, "status": "final", "part": {"tool_name": "audio__create_song", "args": {"sound_prompt": "Short upbeat lo-fi instrumental, mellow piano, 85 bpm"}, "tool_call_id": "pyd_ai_1", "id": null, "part_kind": "tool-call"}, "delta": ""}
+
+: ping - 2026-11-04 14:42:28.554967+00:00
+
+id: 1793803359413-0
+event: part
+data: {"index": 3, "status": "final", "part": {"tool_name": "audio__create_song", "content": {"status": "success", "operation_id": "op-0001", "clip_id": "clip-0001-aaaa", "title": "Sunbeams", "operation_id_b": null, "clip_id_b": null, "a_b_test_id": null, "estimated_time": 35.0}, "tool_call_id": "pyd_ai_1", "timestamp": "2026-11-04T14:42:39.412609Z", "part_kind": "tool-return"}, "delta": ""}
+
+id: 1793803395706-0
+event: part
+data: {"index": 6, "status": "start", "part": {"content": "I'", "id": null, "part_kind": "text"}, "delta": ""}
+
+id: 1793803395706-1
+event: part
+data: {"index": 6, "status": "delta", "part": {"content": "I'", "id": null, "part_kind": "text"}, "delta": "ve laid down a take for you."}
+
+id: 1793803395707-0
+event: part
+data: {"index": 6, "status": "final", "part": {"content": "I've laid down a take for you.", "id": null, "part_kind": "text"}, "delta": ""}
+
+id: 1793803395707-1
+event: complete
+data: {}
+
+id: 1793803398196-0
+event: generated-title
+data: {"title": "Upbeat Lo-Fi Piano"}
+
+id: 1793803398198-0
+event: suggestion
+data: {"parts": [{"tool_name": "synthetic__suggest_actions", "args": {"action1": "Tweak the drum groove", "action2": "Add a dreamy synth pad"}, "tool_call_id": "pyd_ai_5", "id": null, "part_kind": "tool-call"}], "timestamp": "2026-11-04T14:43:16.294502Z", "kind": "response"}
+
+id: 1793803398199-1
+event: final
+data: {}
+

@@ -1,0 +1,12 @@
+{
+  "name": "flowmusic-cli",
+  "owner": { "name": "JvanLeeuwen4", "url": "https://github.com/JvanLeeuwen4" },
+  "plugins": [
+    {
+      "name": "fmusic",
+      "source": "./",
+      "description": "Generate, remix and download music with Google Flow Music (Lyria): skill + MCP server.",
+      "category": "media"
+    }
+  ]
+}
