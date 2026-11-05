@@ -70,6 +70,10 @@ fmusic generate "minimal techno, 126 bpm, hypnotic" --direct -n 2 --title "Night
 
 Lyria songs have an intro and a real ending, so looping the raw file jumps from the final chord straight back to the start. `--loop` fixes that:
 
+[![Waveform around the loop seam: the raw file fades out and restarts from a quiet intro; the fmusic loop keeps playing](docs/media/wardrobe-jingle.svg)](docs/media)
+
+Listen to 16 seconds around the seam of a 1-minute Lyria jingle: 🔊 [raw file, looped](docs/media/wardrobe-jingle-raw.mp3) · 🔊 [`fmusic loop`](docs/media/wardrobe-jingle-fmusic.mp3). The seam is at 0:08.
+
 ```bash
 uv tool install --force "flowmusic-cli[game]"     # once: adds numpy + soundfile (no ffmpeg needed)
 fmusic generate "cozy pixel-art village theme, acoustic guitar, 90 bpm" --instrumental --loop
