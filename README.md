@@ -72,7 +72,7 @@ Lyria songs have an intro and a real ending, so looping the raw file jumps from 
 
 [![Waveform around the loop seam: the raw file fades out and restarts from a quiet intro; the fmusic loop keeps playing](docs/media/wardrobe-jingle.svg)](docs/media)
 
-Listen to 16 seconds around the seam of a 1-minute Lyria jingle: 🔊 [raw file, looped](docs/media/wardrobe-jingle-raw.mp3) · 🔊 [`fmusic loop`](docs/media/wardrobe-jingle-fmusic.mp3). The seam is at 0:08.
+Listen to 16 seconds around the seam of a 1-minute Lyria jingle: 🔊 [raw file, looped](https://cdn.jsdelivr.net/gh/JvanLeeuwen4/flowmusic-cli@v0.2.0/docs/media/wardrobe-jingle-raw.mp3) · 🔊 [`fmusic loop`](https://cdn.jsdelivr.net/gh/JvanLeeuwen4/flowmusic-cli@v0.2.0/docs/media/wardrobe-jingle-fmusic.mp3). The seam is at 0:08.
 
 ```bash
 uv tool install --force "flowmusic-cli[game]"     # once: adds numpy + soundfile (no ffmpeg needed)
