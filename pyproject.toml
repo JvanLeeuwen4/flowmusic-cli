@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "flowmusic-cli"
-version = "0.1.0"
+version = "0.1.1"
 description = "Unofficial command-line client for Google Flow Music (flowmusic.app, Lyria) — generate, download and manage songs from your terminal."
 readme = "README.md"
 license = "MIT"
@@ -36,6 +36,7 @@ dev = ["pytest>=8", "respx>=0.21", "ruff>=0.6"]
 [project.scripts]
 fmusic = "flowmusic_cli.cli:main"
 flowmusic = "flowmusic_cli.cli:main"
+flowmusic-cli = "flowmusic_cli.cli:main"  # so `uvx flowmusic-cli ...` works (MCP Registry clients)
 
 [project.urls]
 Homepage = "https://github.com/JvanLeeuwen4/flowmusic-cli"

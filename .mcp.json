@@ -2,7 +2,7 @@
   "mcpServers": {
     "fmusic": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/JvanLeeuwen4/flowmusic-cli", "fmusic", "mcp", "run"]
+      "args": ["--from", "flowmusic-cli", "fmusic", "mcp", "run"]
     }
   }
 }
