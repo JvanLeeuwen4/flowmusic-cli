@@ -68,6 +68,18 @@ POST /producer/upload-audio/{clip_id}/remove-vocals  {operation_id}
 | `GET /stems/clip/{id}` | Splits on first call and returns `{stems:{vocals,drums,bass,other: base64 m4a}}` |
 | `GET /conversations`, `GET /conversations/{id}` | Conversations |
 
+## Seamless loops
+
+`--loop` and `fmusic loop` run locally on the downloaded WAV (`audio/loop.py`, numpy only):
+
+1. **Trim.** Skip leading silence and a quiet intro, and find where the ending starts: walking back from the end, the last stretch more than 6 dB below the song's typical loudness, plus a 3 s margin for the ritardando before it.
+2. **Fingerprint.** Every 1024 samples, take a 4096-point spectrum, pool it into 96 log-spaced bands (60 Hz–12 kHz), take the log, remove the mean and normalize. Frames that sound alike get a high dot product.
+3. **Match.** For loop-start candidates in the first 30 s at full level, slide over the second half of the song and average the similarity of the next 4 s after the start S and after the end E. The best pair wins. Because it compares 4 s of harmony and rhythm, E usually lands a whole number of bars after S.
+4. **Seam.** Snap S and E to upward zero crossings, cut `[S, E)`, and blend the first 0.25 s with the audio that followed E (equal-power crossfade). Wrapping from the last sample to the first then continues exactly as the song would have. Peak-normalize to −1 dBFS.
+5. **Metadata.** The full WAV gets a RIFF `smpl` chunk with one forward loop `[S, E)` (`audio/wavmeta.py`), and the loop WAV gets one covering the whole file.
+
+`similarity` is the averaged cosine similarity at the best match. `quality` is `good` from 0.90, `ok` from 0.80, and `poor` below that.
+
 ## Code map
 
 | Module | Responsibility |
@@ -79,6 +91,7 @@ POST /producer/upload-audio/{clip_id}/remove-vocals  {operation_id}
 | `api/sse.py` | SSE parser |
 | `api/generate.py` | Chat and direct generation, render polling, uploads |
 | `api/download.py` | Downloads (host allowlist), sidecar JSON, stems |
+| `audio/loop.py`, `audio/wavmeta.py`, `audio/make.py` | Seamless loops, WAV `smpl` loop points (optional `[game]` extra) |
 | `cli.py` | Click commands |
 | `mcp_server.py` | MCP tools plus `mcp setup` |
 | `errors.py` | Typed errors to exit codes |

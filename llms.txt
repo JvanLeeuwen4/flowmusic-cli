@@ -6,8 +6,9 @@ Key facts:
 - Add `--json` to any command: stdout gets `{"status":"ok","data":…}` or `{"status":"fail","error":{type,detail,exit_code,retryable,hint}}`. Progress goes to stderr.
 - Generate: `fmusic --json generate "<genre, mood, instruments, tempo, vocals>" [--lyrics FILE] [--instrumental] [-o DIR]`. It takes 1–2 minutes and spends credits. The result is `data.clips[]` (with local `files[]`) and `data.conversation_id`.
 - Follow up: `fmusic --json chat <conversation_id> "make it faster"`.
+- Game music: add `--loop` (needs `pip install "flowmusic-cli[game]"`) to get a seamless `<name>_loop.ogg` and `loop.{start_s,end_s,quality}`. `fmusic --json loop <clip_id|file>` loops existing songs without credits.
 - Exit codes: 3/8 = not logged in (ask the user to run `fmusic auth login`), 10 = busy (retry), 21 = blocked by policy or region, 37 = out of credits.
-- MCP: `uvx --from flowmusic-cli fmusic mcp run`. Tools: fmusic_generate, fmusic_chat, fmusic_list_clips, fmusic_get_clip, fmusic_download, fmusic_stems, fmusic_credits, fmusic_auth_status.
+- MCP: `uvx --from "flowmusic-cli[game]" fmusic mcp run`. Tools: fmusic_generate, fmusic_chat, fmusic_list_clips, fmusic_get_clip, fmusic_download, fmusic_loop, fmusic_stems, fmusic_credits, fmusic_auth_status.
 
 ## Docs
 

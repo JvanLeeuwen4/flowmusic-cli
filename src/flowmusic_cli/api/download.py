@@ -89,11 +89,18 @@ def download_clip(
     formats: tuple[str, ...] = ("wav",),
     cover: bool = False,
     sidecar: bool = True,
+    loop: str | None = None,
     http: httpx.Client | None = None,
 ) -> dict:
-    """Download a clip; returns ``{"files": [...], "metadata": {...}}``."""
+    """Download a clip; returns ``{"files": [...], "metadata": {...}}``.
+
+    ``loop`` (``"ogg"``, ``"wav"`` or ``"both"``) also writes a seamless game loop next to it and adds
+    the loop points to the metadata (needs the ``[game]`` extra). The WAV is always fetched for that.
+    """
     base = clip_basename(clip)
     files: list[str] = []
+    if loop and "wav" not in formats and clip.get("wav_url"):
+        formats = ("wav", *formats)
     for fmt in formats:
         url = clip.get(FORMATS[fmt])
         if not url and fmt == "wav" and clip.get("audio_url"):
@@ -104,6 +111,14 @@ def download_clip(
     if cover and clip.get("image_url"):
         files.append(str(fetch_to(clip["image_url"], out_dir / f"{base}.jpg", http)))
     meta = clip_metadata(clip)
+    if loop:
+        from flowmusic_cli.audio.make import make_loop_files
+
+        src = next((Path(f) for f in files if f.endswith(".wav")), Path(files[0]))
+        info = make_loop_files(src, out_dir, base, loop)
+        files.extend(info.pop("files"))
+        info.pop("source", None)
+        meta["loop"] = info
     if sidecar:
         p = out_dir / f"{base}.json"
         out_dir.mkdir(parents=True, exist_ok=True)

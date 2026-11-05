@@ -22,6 +22,7 @@ uv run --extra dev ruff check src tests
 - **Never commit secrets.** That includes `session.json`, cookie values, `ya29.` tokens and anything under `out/`.
 - **Errors are typed.** Raise a subclass from `errors.py`; each one maps to a stable exit code, so don't renumber them. User-facing advice goes in `hint`.
 - **Output channels.** Results go to stdout through `emit_json` / `out`. Progress and chatter go to stderr through `err` / `ctx.say`. `--json` output must stay one JSON object.
+- **numpy/soundfile stay optional.** Import them only inside `audio/` and only after `require_game_deps()`.
 - **Keep the CLI and MCP tools in sync.** A new capability belongs in `cli.py` and in `mcp_server.py`, plus `docs/commands.md` and `docs/mcp.md`.
 - **The API is reverse-engineered.** When a response shape changes, update `docs/how-it-works.md` along with the code, and add a fixture or test for the new shape.
 - **Be careful with live testing.** It spends real credits on the developer's account, and `clips delete` is permanent. Only delete clips you created during the test.
@@ -37,6 +38,7 @@ src/flowmusic_cli/
   output.py           stdout/stderr helpers
   auth/               session.py, supabase.py (refresh), browser_login.py
   api/                client.py, sse.py, generate.py, download.py
+  audio/              loop.py, wavmeta.py, make.py (optional [game] extra: numpy + soundfile)
 tests/                pytest + respx
 docs/                 user + contributor docs
 skills/fmusic/        Claude Code skill

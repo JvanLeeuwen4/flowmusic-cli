@@ -50,6 +50,8 @@ continue with: fmusic chat 13001945-… "…"
 | Split a song into stems | `fmusic stems <clip_id>` (vocals, drums, bass, other) |
 | See my songs | `fmusic clips list` |
 | Download, rename or delete songs | `fmusic clips download/rename/delete <clip_id>` |
+| Make looping game music | `fmusic generate "cozy village theme" --instrumental --loop` ([more](#game-music-seamless-loops)) |
+| Loop a song I already have | `fmusic loop <clip_id or file>` (no credits) |
 | Check my credits | `fmusic credits` |
 
 The full reference for every command and flag is in **[docs/commands.md](docs/commands.md)**.
@@ -64,6 +66,29 @@ If you want exact control without the co-producer, use the **experimental** `--d
 fmusic generate "minimal techno, 126 bpm, hypnotic" --direct -n 2 --title "Night Drive"
 ```
 
+## Game music: seamless loops
+
+Lyria songs have an intro and a real ending, so looping the raw file jumps from the final chord straight back to the start. `--loop` fixes that:
+
+```bash
+uv tool install --force "flowmusic-cli[game]"     # once: adds numpy + soundfile (no ffmpeg needed)
+fmusic generate "cozy pixel-art village theme, acoustic guitar, 90 bpm" --instrumental --loop
+```
+
+```text
+⬇ ~/Music/flowmusic-cli/2026-11-05/peaceful-village_467c790b.wav
+  ⟳ loop 0:24 → 1:44 (length 80.0s, similarity 0.96 good)
+⬇ ~/Music/flowmusic-cli/2026-11-05/peaceful-village_467c790b_loop.ogg
+```
+
+- **The prompt** gets a short "loopable: steady groove, no intro, no ending" instruction.
+- **`<name>_loop.ogg`** is cut and crossfaded so it loops cleanly when you turn looping on in any engine (Godot, Unity, web audio). Use `--loop-format wav|both` for WAV.
+- **The full WAV** keeps its intro and gets the loop points as a `smpl` chunk. In Godot, import it with *Loop Mode: Detect From WAV* to play the intro once and then loop.
+- **The JSON** gets `loop: {start_s, end_s, length_s, start_sample, end_sample, similarity, quality}`. When `quality` is `poor`, the seam may be audible; try the other take.
+- **Songs you already have** don't cost credits: `fmusic loop <clip_id>` or `fmusic loop theme.wav`.
+
+How the loop is found is described in [docs/how-it-works.md](docs/how-it-works.md#seamless-loops).
+
 ---
 
 ## Install
@@ -72,6 +97,7 @@ fmusic generate "minimal techno, 126 bpm, hypnotic" --direct -n 2 --title "Night
 |---|---|
 | uv (recommended) | `uv tool install flowmusic-cli` |
 | pipx | `pipx install flowmusic-cli` |
+| With game loops (`--loop`) | `uv tool install "flowmusic-cli[game]"` |
 | Latest from GitHub | `uv tool install git+https://github.com/JvanLeeuwen4/flowmusic-cli` |
 | Update | `uv tool upgrade flowmusic-cli` |
 
@@ -114,7 +140,7 @@ Add this to the client's MCP configuration. It only needs [uv](https://docs.astr
 ```json
 {
   "mcpServers": {
-    "fmusic": { "command": "uvx", "args": ["--from", "flowmusic-cli", "fmusic", "mcp", "run"] }
+    "fmusic": { "command": "uvx", "args": ["--from", "flowmusic-cli[game]", "fmusic", "mcp", "run"] }
   }
 }
 ```

@@ -7,7 +7,7 @@
 You must sign in once before the MCP server can work. In a terminal, run:
 
 ```bash
-uvx --from flowmusic-cli fmusic auth login    # or `fmusic auth login` if installed
+uvx --from "flowmusic-cli[game]" fmusic auth login    # or `fmusic auth login` if installed
 ```
 
 Then pick your client:
@@ -15,7 +15,7 @@ Then pick your client:
 | Client | How to add the server |
 |---|---|
 | **Claude Code (plugin)** | Run `/plugin marketplace add JvanLeeuwen4/flowmusic-cli`, then `/plugin install fmusic@flowmusic-cli`. This also installs the skill. |
-| **Claude Code (MCP only)** | `claude mcp add --scope user fmusic -- uvx --from flowmusic-cli fmusic mcp run`, or `fmusic mcp setup --target claude-code` |
+| **Claude Code (MCP only)** | `claude mcp add --scope user fmusic -- uvx --from "flowmusic-cli[game]" fmusic mcp run`, or `fmusic mcp setup --target claude-code` |
 | **Claude Desktop** | `fmusic mcp setup --target claude-desktop`, or edit the config by hand as shown below, then restart the app. |
 | **Cursor / VS Code / Windsurf / Codex / others** | Add the JSON below to the client's MCP settings. |
 
@@ -24,7 +24,7 @@ Then pick your client:
   "mcpServers": {
     "fmusic": {
       "command": "uvx",
-      "args": ["--from", "flowmusic-cli", "fmusic", "mcp", "run"]
+      "args": ["--from", "flowmusic-cli[game]", "fmusic", "mcp", "run"]
     }
   }
 }
@@ -32,6 +32,7 @@ Then pick your client:
 
 **Other variants:**
 - **Another account:** add `"--profile", "work"` before `"mcp"`.
+- **`[game]`** adds numpy + soundfile for the loop features. Without it, everything else works and the loop tools return a hint.
 - **Already installed with `uv tool install`:** you can use `"command": "fmusic", "args": ["mcp", "run"]` instead.
 
 ## Tools
@@ -51,14 +52,16 @@ Generates song(s) from a description. It takes about 1–2 minutes, and the co-p
 | `download` | bool | true | Save the files locally |
 | `out_dir` | string | `~/Music/flowmusic-cli/<date>` | |
 | `format` | `wav` / `m4a` / `both` | `wav` | |
+| `loop` | bool | false | Game music: ask for a loopable song and write a seamless `<name>_loop` file per clip |
+| `loop_format` | `ogg` / `wav` / `both` | `ogg` | |
 
-**Returns:** `{status, conversation_id, title, producer_message, suggestions[], clips[]}`. Each clip has `id`, `title`, `duration_s`, `sound_prompt`, `lyrics`, the URLs and `files[]`.
+**Returns:** `{status, conversation_id, title, producer_message, suggestions[], clips[]}`. Each clip has `id`, `title`, `duration_s`, `sound_prompt`, `lyrics`, the URLs and `files[]`. With `loop`, each clip also has `loop: {start_s, end_s, length_s, start_sample, end_sample, similarity, quality}`.
 
 ### `fmusic_chat`
 
 Sends a follow-up in an existing conversation, for example "make it faster", "extend it" or "remix take 1 as drum & bass".
 
-**Parameters:** `conversation_id`, `message`, `download`, `out_dir`, `format`.
+**Parameters:** `conversation_id`, `message`, `download`, `out_dir`, `format`, `loop`, `loop_format`.
 
 **Returns:** the same as `fmusic_generate`.
 
@@ -78,9 +81,21 @@ Returns one clip's metadata.
 
 Downloads a clip, plus a metadata JSON.
 
-**Parameters:** `clip_id`, `out_dir`, `format`, `cover`.
+**Parameters:** `clip_id`, `out_dir`, `format`, `cover`, `loop`, `loop_format`.
 
 **Returns:** `{files[], metadata}`.
+
+### `fmusic_loop`
+
+Makes a seamless loop for game background music, without spending credits.
+
+| Parameter | Type | Default | Notes |
+|---|---|---|---|
+| `source` | string | required | A local audio file (wav/flac/ogg/mp3) or a clip id |
+| `out_dir` | string | next to the file, or `~/Music/flowmusic-cli/<date>` | |
+| `loop_format` | `ogg` / `wav` / `both` | `ogg` | |
+
+**Returns:** `{start_s, end_s, length_s, start_sample, end_sample, sample_rate, similarity, quality, files[]}` (for a clip id: the clip metadata with `loop` and `files[]`). `quality` is `good`, `ok` or `poor`. If it is `poor`, suggest another take.
 
 ### `fmusic_stems`
 
@@ -103,4 +118,5 @@ Checks whether the server is logged in. Returns `{email, subscription}`. If it i
 - Call `fmusic_auth_status` first. If it fails, ask the user to run `fmusic auth login`. You can't sign in for them.
 - Generation spends the user's credits. Don't generate in loops without asking.
 - If `clips` is empty, `producer_message` usually holds a question. Answer it with `fmusic_chat`.
+- For game background music, pass `loop=True` (or call `fmusic_loop` on an existing clip) and use the `_loop.ogg` file.
 - Avoid real artist names and copyrighted lyrics in prompts. They get blocked (exit code 21).

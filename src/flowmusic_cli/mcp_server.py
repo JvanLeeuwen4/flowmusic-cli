@@ -42,12 +42,21 @@ def build_server(profile: str | None = None):
         return output_dir_for(Path(out_dir).expanduser(), True) if out_dir else output_dir_for(
             settings.output_dir, False)
 
-    def _finish(res: gen.GenerationResult, download: bool, out_dir: str | None, fmt: str) -> dict:
+    def _loop(loop: bool, loop_format: str) -> str | None:
+        if not loop:
+            return None
+        from flowmusic_cli.audio.deps import require_game_deps
+
+        require_game_deps()  # fail before spending credits
+        return loop_format
+
+    def _finish(res: gen.GenerationResult, download: bool, out_dir: str | None, fmt: str,
+                loop_format: str | None = None) -> dict:
         clips = []
         for c in res.clips:
             if download:
                 formats = ("wav", "m4a") if fmt == "both" else (fmt,)
-                d = download_clip(c, _out(out_dir), formats=formats)
+                d = download_clip(c, _out(out_dir), formats=formats, loop=loop_format)
                 clips.append({**d["metadata"], "files": d["files"]})
             else:
                 clips.append(clip_metadata(c))
@@ -58,23 +67,27 @@ def build_server(profile: str | None = None):
     @safe
     def fmusic_generate(prompt: str, lyrics: str | None = None, instrumental: bool = False,
                         model: str = DEFAULT_MODEL, download: bool = True, out_dir: str | None = None,
-                        format: str = "wav") -> dict:
+                        format: str = "wav", loop: bool = False, loop_format: str = "ogg") -> dict:
         """Generate song(s) on Google Flow Music from a text prompt (genre, mood, instruments, tempo,
         vocals). Optionally pass full lyrics. The AI co-producer may make 1-2 takes. Takes ~1-2 minutes.
+        For video game background music set loop=True: the prompt asks for a loopable song and each clip
+        also gets a seamless <name>_loop.ogg (loop_format: ogg|wav|both) plus `loop` info (start/end, quality).
         Returns clips with local file paths (when download=True) and a conversation_id for follow-ups."""
+        lf = _loop(loop, loop_format)
         with client() as c:
-            res = gen.chat(c, prompt, model=model, lyrics=lyrics, instrumental=instrumental)
-            return _finish(res, download, out_dir, format)
+            res = gen.chat(c, prompt, model=model, lyrics=lyrics, instrumental=instrumental, loop=loop)
+            return _finish(res, download, out_dir, format, lf)
 
     @server.tool()
     @safe
     def fmusic_chat(conversation_id: str, message: str, download: bool = True, out_dir: str | None = None,
-                    format: str = "wav") -> dict:
+                    format: str = "wav", loop: bool = False, loop_format: str = "ogg") -> dict:
         """Send a follow-up to an existing Flow Music conversation, e.g. 'make it faster', 'extend it',
-        'add a guitar solo', 'remix the first take as drum and bass'."""
+        'add a guitar solo', 'remix the first take as drum and bass'. loop=True also writes seamless game loops."""
+        lf = _loop(loop, loop_format)
         with client() as c:
-            res = gen.chat(c, message, conversation_id=conversation_id)
-            return _finish(res, download, out_dir, format)
+            res = gen.chat(c, message, conversation_id=conversation_id, loop=loop)
+            return _finish(res, download, out_dir, format, lf)
 
     @server.tool()
     @safe
@@ -93,12 +106,34 @@ def build_server(profile: str | None = None):
     @server.tool()
     @safe
     def fmusic_download(clip_id: str, out_dir: str | None = None, format: str = "wav",
-                        cover: bool = False) -> dict:
-        """Download a clip's audio (wav, m4a or both) plus a metadata JSON sidecar."""
+                        cover: bool = False, loop: bool = False, loop_format: str = "ogg") -> dict:
+        """Download a clip's audio (wav, m4a or both) plus a metadata JSON sidecar.
+        loop=True also writes a seamless game loop file (see fmusic_loop)."""
+        lf = _loop(loop, loop_format)
         with client() as c:
             clip = c.get_clip(clip_id)
         formats = ("wav", "m4a") if format == "both" else (format,)
-        return download_clip(clip, _out(out_dir), formats=formats, cover=cover)
+        return download_clip(clip, _out(out_dir), formats=formats, cover=cover, loop=lf)
+
+    @server.tool()
+    @safe
+    def fmusic_loop(source: str, out_dir: str | None = None, loop_format: str = "ogg") -> dict:
+        """Make a seamless loop for video game background music, without spending credits.
+        `source` is a local audio file (wav/flac/ogg/mp3) or an existing clip id. Skips the intro and the
+        ending, finds a loop point that matches the loop start, and writes <name>_loop.ogg (loop_format:
+        ogg|wav|both) that loops cleanly with looping enabled in the engine. A WAV source also gets the loop
+        points as a smpl chunk (Godot: Loop Mode "Detect From WAV"). Check `quality` (good|ok|poor)."""
+        _loop(True, loop_format)
+        from flowmusic_cli.audio.make import make_loop_files, resolve_source
+
+        p = resolve_source(source)
+        if p:
+            target = Path(out_dir).expanduser() if out_dir else p.parent
+            return make_loop_files(p, target, p.stem, loop_format)
+        with client() as c:
+            clip = c.get_clip(source)
+        d = download_clip(clip, _out(out_dir), formats=("wav",), loop=loop_format)
+        return {**d["metadata"], "files": d["files"]}
 
     @server.tool()
     @safe

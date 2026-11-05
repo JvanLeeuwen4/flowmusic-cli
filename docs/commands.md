@@ -68,6 +68,8 @@ Sends PROMPT to the Flow Music co-producer, waits until the audio has rendered, 
 | `--format wav\|m4a\|both` | `wav` | Which audio to download. |
 | `--cover` | | Also download the cover image (`.jpg`). |
 | `--no-download` | | Only print the clips; download later with `clips download`. |
+| `--loop` | | Game music: ask for a loopable song and also write a seamless `<name>_loop` file. Needs the `[game]` extra; see [loop](#loop). |
+| `--loop-format ogg\|wav\|both` | `ogg` | Format of the loop file. |
 | `--direct` | | **Experimental.** Skip the co-producer and send PROMPT unchanged to the song model. |
 | `-n, --count N` | `1` | Number of takes. Only with `--direct`. |
 | `--title TEXT` | | Song title. Only with `--direct`. |
@@ -80,6 +82,7 @@ fmusic generate "acoustic folk ballad" --lyrics lyrics.txt --format both --cover
 fmusic generate "lofi beat, 80 bpm, dusty vinyl" --instrumental -o ./beats
 fmusic generate "turn this into a jazz trio" --audio demo.m4a
 fmusic generate "minimal techno, 126 bpm" --direct -n 2 --title "Night Drive"
+fmusic generate "cozy pixel-art village theme" --instrumental --loop -o assets/music
 cat lyrics.txt | fmusic generate "power ballad" --lyrics -
 ```
 
@@ -111,7 +114,7 @@ You can find the conversation id in the output of `generate` (`continue with: �
 |---|---|
 | `fmusic clips list [--limit 20] [--offset 0]` | Your clips, newest first. Stems and uploads are listed too. |
 | `fmusic clips show CLIP_ID` | Metadata: title, duration, sound prompt, lyrics, URLs. |
-| `fmusic clips download CLIP_ID… [-o DIR] [--format wav\|m4a\|both] [--cover]` | Downloads one or more clips. |
+| `fmusic clips download CLIP_ID… [-o DIR] [--format wav\|m4a\|both] [--cover] [--loop] [--loop-format …]` | Downloads one or more clips, optionally with a seamless loop. |
 | `fmusic clips rename CLIP_ID "New title"` | Renames a clip. |
 | `fmusic clips delete CLIP_ID… [--yes]` | Deletes clips **permanently**. Asks for confirmation unless you pass `--yes`, which is required with `--json`. |
 
@@ -124,6 +127,28 @@ fmusic stems CLIP_ID [-o DIR]
 ```
 
 Splits a clip into `vocals`, `drums`, `bass` and `other` (`.m4a` files). The first split can take a minute.
+
+---
+
+## loop
+
+```text
+fmusic loop FILE|CLIP_ID [-o DIR] [--loop-format ogg|wav|both]
+```
+
+Makes a seamless loop for game background music, without spending credits. Needs the optional extra: `uv tool install --force "flowmusic-cli[game]"`.
+
+- **Input:** a local WAV/FLAC/OGG/MP3 file, or an existing clip id (its WAV is downloaded first).
+- **`<name>_loop.ogg`** (or `.wav`): skips the intro and the ending, and is crossfaded at the seam. It loops cleanly with looping turned on in any engine.
+- **The source WAV** gets the loop points as a `smpl` chunk (Godot: *Loop Mode: Detect From WAV*, to play the intro once and then loop).
+- **Output** (`--json`): `{start_s, end_s, length_s, start_sample, end_sample, sample_rate, similarity, quality, files[]}`. `quality` is `good` (similarity ≥ 0.90), `ok` (≥ 0.80) or `poor`. Poor loops still get written, with a warning on stderr.
+
+The same works while generating, with `generate --loop`, `chat --loop` or `clips download --loop`. The loop info then appears under `loop` in each clip's JSON.
+
+```bash
+fmusic loop 467c790b-e6f5-4504-8db7-bb707652e858
+fmusic loop theme.wav --loop-format both -o assets/music
+```
 
 ---
 

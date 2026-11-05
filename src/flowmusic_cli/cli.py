@@ -273,16 +273,41 @@ def _progress_printer(ctx: Ctx):
     return on
 
 
-def _download_all(ctx: Ctx, clips: list[dict], out_opt: str | None, fmt: str, cover: bool) -> list[dict]:
+def _say_loop(ctx: Ctx, info: dict) -> None:
+    color = {"good": "green", "ok": "yellow"}.get(info["quality"], "red")
+    ctx.say(f"  [cyan]⟳ loop[/] {fmt_duration(info['start_s'])} → {fmt_duration(info['end_s'])} "
+            f"(length {info['length_s']:.1f}s, similarity {info['similarity']:.2f} [{color}]{info['quality']}[/])")
+    if info["quality"] == "poor":
+        err.print("  [yellow]warning:[/] the loop seam may be audible; try another take or "
+                  "generate again with --loop.")
+
+
+def _download_all(ctx: Ctx, clips: list[dict], out_opt: str | None, fmt: str, cover: bool,
+                  loop_format: str | None = None) -> list[dict]:
     formats = ("wav", "m4a") if fmt == "both" else (fmt,)
     base = Path(out_opt).expanduser() if out_opt else ctx.settings.output_dir
     target = output_dir_for(base, explicit=bool(out_opt))
     results = []
     for clip in clips:
-        r = download_clip(clip, target, formats=formats, cover=cover)
+        r = download_clip(clip, target, formats=formats, cover=cover, loop=loop_format)
         results.append(r)
         ctx.say(f"[green]⬇[/] {r['files'][0]}")
+        if r["metadata"].get("loop"):
+            _say_loop(ctx, r["metadata"]["loop"])
+            for f in r["files"]:
+                if "_loop." in f:
+                    ctx.say(f"[green]⬇[/] {f}")
     return results
+
+
+def _loop_format(loop: bool, loop_format: str) -> str | None:
+    """Check the [game] extra up front, so nobody spends credits and then hits a missing dependency."""
+    if not loop:
+        return None
+    from flowmusic_cli.audio.deps import require_game_deps
+
+    require_game_deps()
+    return loop_format
 
 
 def _read_lyrics(lyrics: str | None) -> str | None:
@@ -356,6 +381,11 @@ def download_options(f):
                      show_default=True, help="Audio format to download."),
         click.option("--cover", is_flag=True, help="Also download the cover image."),
         click.option("--no-download", is_flag=True, help="Don't download, just print the clips."),
+        click.option("--loop", is_flag=True,
+                     help="Game music: ask for a loopable song and also write a seamless <name>_loop file "
+                          "(needs the [game] extra)."),
+        click.option("--loop-format", type=click.Choice(["ogg", "wav", "both"]), default="ogg", show_default=True,
+                     help="Format of the loop file."),
     ])
 
 
@@ -382,7 +412,7 @@ def gen_options(f):
 @pass_ctx
 @handle_errors
 def generate(ctx: Ctx, prompt, lyrics, instrumental, model, audio, remove_vocals, no_wait, timeout,
-             out_opt, fmt, cover, no_download, direct, count, title):
+             out_opt, fmt, cover, no_download, loop, loop_format, direct, count, title):
     """Generate a song from a PROMPT and download it.
 
     \b
@@ -390,7 +420,9 @@ def generate(ctx: Ctx, prompt, lyrics, instrumental, model, audio, remove_vocals
       fmusic generate "dreamy synthwave, female vocals, 100 bpm"
       fmusic generate "folk ballad about the sea" --lyrics lyrics.txt
       fmusic generate "turn this into a jazz trio" --audio demo.mp3
+      fmusic generate "cozy pixel-art village theme" --instrumental --loop
     """
+    lf = _loop_format(loop, loop_format)
     lyr = _read_lyrics(lyrics)
     on = _progress_printer(ctx)
     with ctx.client() as c:
@@ -398,15 +430,15 @@ def generate(ctx: Ctx, prompt, lyrics, instrumental, model, audio, remove_vocals
             if audio:
                 raise UsageError("--audio is not supported with --direct.")
             res = gen.direct_create(c, prompt, count=count, title=title, lyrics=lyr, instrumental=instrumental,
-                                    model=model, timeout=timeout, on_progress=on)
+                                    model=model, loop=loop, timeout=timeout, on_progress=on)
         else:
             if count != 1 or title:
                 raise UsageError("--count/--title only apply with --direct (the producer decides in chat mode).")
             attachments = [_resolve_attachment(ctx, c, a, remove_vocals, on) for a in audio]
             res = gen.chat(c, prompt, model=model, lyrics=lyr, instrumental=instrumental, attachments=attachments,
-                           wait=not no_wait, timeout=timeout, on_progress=on)
+                           loop=loop, wait=not no_wait, timeout=timeout, on_progress=on)
         downloads = None if (no_download or no_wait or not res.clips) else _download_all(
-            ctx, res.clips, out_opt, fmt, cover)
+            ctx, res.clips, out_opt, fmt, cover, lf)
     _print_result(ctx, res, downloads)
 
 
@@ -418,16 +450,17 @@ def generate(ctx: Ctx, prompt, lyrics, instrumental, model, audio, remove_vocals
 @pass_ctx
 @handle_errors
 def chat_cmd(ctx: Ctx, conversation_id, message, lyrics, instrumental, model, audio, remove_vocals, no_wait,
-             timeout, out_opt, fmt, cover, no_download):
+             timeout, out_opt, fmt, cover, no_download, loop, loop_format):
     """Continue a conversation: tweak, extend, remix ("make it faster", "add a bridge")."""
+    lf = _loop_format(loop, loop_format)
     on = _progress_printer(ctx)
     with ctx.client() as c:
         attachments = [_resolve_attachment(ctx, c, a, remove_vocals, on) for a in audio]
         res = gen.chat(c, message, conversation_id=conversation_id, model=model, lyrics=_read_lyrics(lyrics),
-                       instrumental=instrumental, attachments=attachments, wait=not no_wait, timeout=timeout,
-                       on_progress=on)
+                       instrumental=instrumental, attachments=attachments, loop=loop, wait=not no_wait,
+                       timeout=timeout, on_progress=on)
         downloads = None if (no_download or no_wait or not res.clips) else _download_all(
-            ctx, res.clips, out_opt, fmt, cover)
+            ctx, res.clips, out_opt, fmt, cover, lf)
     _print_result(ctx, res, downloads)
 
 
@@ -497,18 +530,60 @@ def clips_show(ctx: Ctx, clip_id):
 @click.option("--out", "-o", "out_opt", type=click.Path(file_okay=False))
 @click.option("--format", "fmt", type=click.Choice(["wav", "m4a", "both"]), default="wav", show_default=True)
 @click.option("--cover", is_flag=True)
+@click.option("--loop", is_flag=True, help="Also write a seamless <name>_loop file (needs the [game] extra).")
+@click.option("--loop-format", type=click.Choice(["ogg", "wav", "both"]), default="ogg", show_default=True)
 @pass_ctx
 @handle_errors
-def clips_download(ctx: Ctx, clip_ids, out_opt, fmt, cover):
+def clips_download(ctx: Ctx, clip_ids, out_opt, fmt, cover, loop, loop_format):
     """Download one or more clips by id."""
+    lf = _loop_format(loop, loop_format)
     with ctx.client() as c:
         found = c.get_clips(list(clip_ids))
     missing = [i for i in clip_ids if i not in found]
     if missing:
         raise UsageError(f"Clip(s) not found: {', '.join(missing)}")
-    res = _download_all(ctx, [found[i] for i in clip_ids], out_opt, fmt, cover)
+    res = _download_all(ctx, [found[i] for i in clip_ids], out_opt, fmt, cover, lf)
     if ctx.json:
         emit_json(res)
+
+
+@main.command("loop")
+@click.argument("source")
+@click.option("--out", "-o", "out_opt", type=click.Path(file_okay=False),
+              help="Output directory (default: next to FILE, or Music/flowmusic-cli/<date> for a clip id).")
+@click.option("--loop-format", type=click.Choice(["ogg", "wav", "both"]), default="ogg", show_default=True)
+@pass_ctx
+@handle_errors
+def loop_cmd(ctx: Ctx, source, out_opt, loop_format):
+    """Make a seamless game loop from an audio FILE or an existing CLIP_ID (no credits).
+
+    Writes <name>_loop.ogg (or .wav), which loops cleanly with "loop" on in any engine, and stores the
+    loop points in a WAV source as a smpl chunk (Godot: Loop Mode "Detect From WAV").
+
+    \b
+    Examples:
+      fmusic loop 467c790b-e6f5-4504-8db7-bb707652e858
+      fmusic loop theme.wav --loop-format both -o assets/music
+    """
+    _loop_format(True, loop_format)
+    from flowmusic_cli.audio.make import make_loop_files, resolve_source
+
+    p = resolve_source(source)
+    if p:
+        target = Path(out_opt).expanduser() if out_opt else p.parent
+        info = make_loop_files(p, target, p.stem, loop_format)
+        if ctx.json:
+            emit_json(info)
+            return
+        _say_loop(ctx, info)
+        for f in info["files"]:
+            out.print(f"[green]⬇[/] {f}")
+        return
+    with ctx.client() as c:
+        clip = c.get_clip(source)
+    res = _download_all(ctx, [clip], out_opt, "wav", False, loop_format)
+    if ctx.json:
+        emit_json({**res[0]["metadata"], "files": res[0]["files"]})
 
 
 @clips.command("rename")

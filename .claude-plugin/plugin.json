@@ -1,6 +1,6 @@
 {
   "name": "fmusic",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Generate, remix and download music with Google Flow Music (Lyria) via the unofficial fmusic CLI + MCP server.",
   "author": { "name": "JvanLeeuwen4", "url": "https://github.com/JvanLeeuwen4" },
   "homepage": "https://github.com/JvanLeeuwen4/flowmusic-cli",

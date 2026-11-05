@@ -196,10 +196,17 @@ def _raise_failure(message: str):
     raise GenerationFailed(message)
 
 
-def build_prompt(prompt: str, *, lyrics: str | None = None, instrumental: bool = False) -> str:
+LOOP_PROMPT = ("Make it loopable as video game background music: a steady groove from the first bar, "
+               "no intro build-up, no ending, no ritardando and no fade-out.")
+LOOP_SOUND_PROMPT = "seamless loop, steady groove, no intro, no ending"
+
+
+def build_prompt(prompt: str, *, lyrics: str | None = None, instrumental: bool = False, loop: bool = False) -> str:
     text = prompt.strip()
     if instrumental:
         text += "\n\nMake it instrumental (no vocals)."
+    if loop:
+        text += "\n\n" + LOOP_PROMPT
     if lyrics:
         text += "\n\nUse exactly these lyrics, unchanged:\n\n" + lyrics.strip()
     return text
@@ -251,6 +258,7 @@ def chat(
     lyrics: str | None = None,
     instrumental: bool = False,
     attachments: list[dict] | None = None,
+    loop: bool = False,
     wait: bool = True,
     timeout: float = 600,
     on_progress: ProgressFn | None = None,
@@ -259,7 +267,7 @@ def chat(
     parts: list[dict] = []
     for clip in attachments or []:
         parts.extend(upload_parts(clip))
-    parts.append({"content": build_prompt(prompt, lyrics=lyrics, instrumental=instrumental),
+    parts.append({"content": build_prompt(prompt, lyrics=lyrics, instrumental=instrumental, loop=loop),
                   "part_kind": "user-prompt"})
     job_id = client.send_message(parts, conversation_id=conversation_id, model=model)
     (on_progress or (lambda k, d: None))("job", {"job_id": job_id})
@@ -290,6 +298,7 @@ def direct_create(
     instrumental: bool = False,
     conversation_id: str | None = None,
     model: str = DEFAULT_MODEL,
+    loop: bool = False,
     timeout: float = 600,
     on_progress: ProgressFn | None = None,
 ) -> GenerationResult:
@@ -300,6 +309,8 @@ def direct_create(
     """
     if count < 1:
         raise UsageError("--count must be >= 1")
+    if loop:
+        sound_prompt = f"{sound_prompt.rstrip(' .,')}, {LOOP_SOUND_PROMPT}"
     lyrics_id = None
     if instrumental and not lyrics:
         lyrics = "[Instrumental]"

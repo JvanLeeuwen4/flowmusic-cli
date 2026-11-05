@@ -4,12 +4,12 @@
   "title": "Flow Music (fmusic)",
   "description": "Unofficial MCP server for Google Flow Music (Lyria): generate, remix, stem-split and download songs.",
   "repository": { "url": "https://github.com/JvanLeeuwen4/flowmusic-cli", "source": "github" },
-  "version": "0.1.1",
+  "version": "0.2.0",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "flowmusic-cli",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "transport": { "type": "stdio" },
       "packageArguments": [
         { "type": "positional", "value": "mcp" },

@@ -1,6 +1,6 @@
 ---
 name: fmusic
-description: Generate, tweak and download music with Google Flow Music (Lyria) via the `fmusic` CLI. Use when the user wants a song, jingle, beat, soundtrack, instrumental, stems, or a remix of their own audio file.
+description: Generate, tweak and download music with Google Flow Music (Lyria) via the `fmusic` CLI. Use when the user wants a song, jingle, beat, soundtrack, instrumental, looping game/background music, stems, or a remix of their own audio file.
 ---
 
 # fmusic: Flow Music from the terminal
@@ -22,6 +22,16 @@ fmusic --json generate "<genre, mood, instruments, tempo, vocals>" [--lyrics FIL
 - The output is `data.clips[]`, each with `title`, `duration_s`, `sound_prompt`, `files[]` (local paths) and `id`, plus `data.conversation_id`.
 - If `data.clips` is empty, the producer asked a question (`data.message`). Answer it with `fmusic chat`.
 - For an exact prompt with no LLM rewriting, add `--direct` (experimental; `-n` sets the number of takes).
+
+## Game music (seamless loops)
+```bash
+fmusic --json generate "<style> background music" --instrumental --loop [-o assets/music] [--loop-format ogg|wav|both]
+fmusic --json loop <clip_id|file.wav>     # existing song, no credits
+```
+- Needs the extra: `uv tool install --force "flowmusic-cli[game]"`. Without it, exit 2 with that hint.
+- Each clip gets `loop.{start_s,end_s,length_s,quality}` and a `<name>_loop.ogg` in `files[]`. Use that file with looping on in the engine.
+- If `loop.quality` is `poor`, try the other take or generate again.
+- The full WAV gets `smpl` loop points (Godot: Loop Mode "Detect From WAV") for intro-then-loop playback.
 
 ## Iterate
 ```bash

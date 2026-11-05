@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "flowmusic-cli"
-version = "0.1.1"
+version = "0.2.0"
 description = "Unofficial command-line client for Google Flow Music (flowmusic.app, Lyria) — generate, download and manage songs from your terminal."
 readme = "README.md"
 license = "MIT"
@@ -31,7 +31,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "respx>=0.21", "ruff>=0.6"]
+# `--loop` / `fmusic loop`: seamless game loops (numpy + libsndfile wheels, no ffmpeg needed)
+game = ["numpy>=1.24", "soundfile>=0.12"]
+dev = ["pytest>=8", "respx>=0.21", "ruff>=0.6", "numpy>=1.24", "soundfile>=0.12"]
 
 [project.scripts]
 fmusic = "flowmusic_cli.cli:main"
