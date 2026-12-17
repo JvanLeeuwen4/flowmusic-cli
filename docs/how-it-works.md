@@ -35,8 +35,10 @@ GET  /audio-create-song-status/{operation_id}  → {status: pending|complete|err
 POST /clips                   {clip_ids:[…]} → {clips:{id: {title, duration, lyrics, operation, wav_url, audio_url, image_url}}}
 ```
 
-- **What the tool results look like.** The co-producer is an LLM agent that calls tools. `audio__create_song` returns `{clip_id, operation_id, title, estimated_time}`. Edit tools such as `audio__render_edit` return `{clip_outputs:[{clip_id, title}], operation_id}`.
-- **Where the audio lives.** Audio files are on public Google Cloud Storage (`storage.googleapis.com/producer-app-public/clips/<id>.wav|.m4a`).
+- **Model.** `client_context.selected_model` is the model's `public_name` from `GET /models` (`Lyria 4`, the default since December 2026, or `Lyria 3.5`). `model_name` is the co-producer agent (`producer:standard` or `producer:fast`), not the music model.
+- **What the tool results look like.** The co-producer is an LLM agent that calls tools. Lyria 3.5 songs come from `audio__create_song`; Lyria 4 songs come from `lyria__write_song_plan` (returns `song_plan_id`) followed by `lyria__generate_song {song_plan_id, prompt_strength, seed?}`. Both return `{clip_id, operation_id, title, estimated_time}`, and the clip's `op_type` is the tool name. Edit tools such as `audio__render_edit` return `{clip_outputs:[{clip_id, title}], operation_id}`.
+- **Where the audio lives.** Audio files are on `media.flowmusic.app/clips/<id>.wav|.m4a` (before December 2026: public Google Cloud Storage, `storage.googleapis.com/producer-app-public/…`).
+- **Conversations.** Since the December 2026 redesign the web app keeps one ongoing chat per user (`kind: "main"` in `GET /conversations`); older chats and the ones `fmusic` starts are `kind: "side"`. Sending without `conversation_id` still starts a new one.
 
 ### Direct mode (`--direct`)
 
@@ -45,7 +47,13 @@ POST /producer/tool-call  {conversation_id, part:{tool_name, args, tool_call_id,
   → {job_id}   (stream emits whole `message` events instead of `part` events)
 ```
 
-- **Lyrics.** Lyrics are first registered with `lyrics__register {lyrics}`, which returns a `lyrics_id`. Then `audio__create_song {sound_prompt, lyrics_id}` is called. A `title` argument is rejected, so `fmusic` renames the clip afterwards.
+- **Lyria 4** (the web app's compose panel). `lyria__write_song_plan {user_intent, lyrics?, title?, reference_clip_ids: [], region_edits: []}` returns `{song_plan_id, sound_prompt, title, lyrics, focus}`: the server expands the intent into a full sound prompt and tidies the lyrics. Then `lyria__generate_song {song_plan_id, prompt_strength: 1, seed?}` renders it and returns `{clip_id, operation_id, title, song_plan_id, estimated_time}`. `fmusic` puts `instrumental, no vocals` in the intent and leaves out the lyrics for `--instrumental`. For `-n N` it renders the same plan N times; each take gets a fresh seed.
+- **Lyria 4 edits** (`fmusic edit`, the web app's Editor) use the same two tools with `reference_clip_ids: [<clip id>]`. `user_intent` is the instruction, or the label `Cover song` / `Extend audio` / `Replace section` when there is none. The instruction also goes to `lyria__generate_song` as `instruction`.
+  - **Cover:** `region_edits: []`, `prompt_strength` = strength (default 0.5, minimum 0.01).
+  - **Extend:** one region `{start_s: from, end_s: from + seconds}` that runs past the end of the clip. Without an explicit start, the web app uses `duration − 2 s`.
+  - **Replace:** one region per section, all inside the clip. A region past the end counts as an extension.
+  - Extend and replace use `prompt_strength: 1`. The new clip gets its own `clip_id`; the original stays as it is.
+- **Lyria 3.x** (`-m "Lyria 3.5" --direct`). Lyrics are first registered with `lyrics__register {lyrics}`, which returns a `lyrics_id`. Then `audio__create_song {sound_prompt, lyrics_id}` is called with the prompt verbatim. A `title` argument is rejected, so `fmusic` renames the clip afterwards.
 
 ### Uploads
 

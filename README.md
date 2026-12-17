@@ -60,10 +60,20 @@ The full reference for every command and flag is in **[docs/commands.md](docs/co
 
 Flow Music has an AI **co-producer**. Your prompt goes to it, and it decides what to make: often one or two *takes*. It rewrites your prompt into a detailed "sound prompt" and may suggest next steps. Each generation belongs to a **conversation**, and `fmusic chat <conversation_id> "…"` continues that conversation, for example to tweak, extend or remix a take.
 
-If you want exact control without the co-producer, use the **experimental** `--direct` mode. Your prompt goes to the song model as-is, and `-n` sets the number of takes:
+Songs are made with **Lyria 4** by default; `-m "Lyria 3.5"` picks the previous model (`fmusic models` lists them).
+
+If you want more control without the co-producer, use the **experimental** `--direct` mode. It skips the chat and calls the song tools itself. Your lyrics and title are kept exactly, and `-n` sets the number of takes. With Lyria 4, a song plan still turns your prompt into a detailed sound prompt; with `-m "Lyria 3.5"` the prompt goes to the model word for word.
 
 ```bash
 fmusic generate "minimal techno, 126 bpm, hypnotic" --direct -n 2 --title "Night Drive"
+```
+
+To edit a song you already have, use `fmusic edit` (Lyria 4). Each edit makes a new clip and keeps the original:
+
+```bash
+fmusic edit cover <clip_id> -i "as a bossa nova trio"        # same song, another style
+fmusic edit extend <clip_id> --seconds 30                     # make it longer
+fmusic edit replace <clip_id> --section 0:45-1:05 -i "a guitar solo here"
 ```
 
 ## Game music: seamless loops

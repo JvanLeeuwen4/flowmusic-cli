@@ -25,7 +25,7 @@ SUPABASE_ANON_KEY = (
     "XCXSuL7Th1xHecfRrP0vAOFmKwJxwBqVFLu06SxtVzg"
 )
 
-DEFAULT_MODEL = "Lyria 3.5"
+DEFAULT_MODEL = "Lyria 4"
 
 
 @dataclass(frozen=True)

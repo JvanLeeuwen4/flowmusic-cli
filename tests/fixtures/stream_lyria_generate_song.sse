@@ -1,0 +1,10 @@
+event: conversation_id
+data: {"id": "conv-0002"}
+
+data: {"parts": [{"tool_name": "lyria__generate_song", "args": {"song_plan_id": "plan-0001", "prompt_strength": 1}, "tool_call_id": "tc-gen", "id": null, "part_kind": "tool-call"}], "kind": "response"}
+
+data: {"parts": [{"tool_name": "lyria__generate_song", "content": {"title": "Night Drive", "status": "success", "clip_id": "clip-0002-bbbb", "clip_id_b": null, "a_b_test_id": null, "operation_id": "op-0002", "song_plan_id": "plan-0001", "estimated_time": 35.0, "operation_id_b": null}, "tool_call_id": "tc-gen", "timestamp": "2026-12-17T18:00:14.155568Z", "part_kind": "tool-return"}], "kind": "request"}
+
+event: final
+data: {}
+
