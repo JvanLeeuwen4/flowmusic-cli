@@ -21,7 +21,8 @@ fmusic --json generate "<genre, mood, instruments, tempo, vocals>" [--lyrics FIL
 - Generation takes about 1–2 minutes. The AI co-producer may make 2 takes.
 - The output is `data.clips[]`, each with `title`, `duration_s`, `sound_prompt`, `files[]` (local paths) and `id`, plus `data.conversation_id`.
 - If `data.clips` is empty, the producer asked a question (`data.message`). Answer it with `fmusic chat`.
-- For an exact prompt with no LLM rewriting, add `--direct` (experimental; `-n` sets the number of takes).
+- The default model is Lyria 4; `-m "Lyria 3.5"` picks the previous one.
+- To skip the chat (exact lyrics and title, a set number of takes with `-n`), add `--direct` (experimental). For a prompt with no LLM rewriting at all, also add `-m "Lyria 3.5"`.
 
 ## Game music (seamless loops)
 ```bash

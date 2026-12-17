@@ -302,15 +302,21 @@ def direct_create(
     timeout: float = 600,
     on_progress: ProgressFn | None = None,
 ) -> GenerationResult:
-    """EXPERIMENTAL: call ``audio__create_song`` directly, bypassing the LLM producer.
+    """EXPERIMENTAL: call the song tools directly, bypassing the LLM producer.
 
-    The prompt is used verbatim as ``sound_prompt``. Lyrics are first registered
-    with ``lyrics__register`` (the same call the web lyrics editor makes).
+    Lyria 4 (the compose panel of the web app): ``lyria__write_song_plan`` turns the
+    prompt, lyrics and title into a song plan, then ``lyria__generate_song`` renders it.
+    Lyria 3.x: ``audio__create_song`` with the prompt verbatim as ``sound_prompt``;
+    lyrics are first registered with ``lyrics__register``.
     """
     if count < 1:
         raise UsageError("--count must be >= 1")
     if loop:
         sound_prompt = f"{sound_prompt.rstrip(' .,')}, {LOOP_SOUND_PROMPT}"
+    if uses_song_plan(model):
+        return _direct_song_plan(client, sound_prompt, count=count, title=title, lyrics=lyrics,
+                                 instrumental=instrumental, conversation_id=conversation_id, model=model,
+                                 timeout=timeout, on_progress=on_progress)
     lyrics_id = None
     if instrumental and not lyrics:
         lyrics = "[Instrumental]"
@@ -338,14 +344,84 @@ def direct_create(
             _raise_failure("; ".join(str(f) for f in outcome.failures))
         refs.extend(outcome.clip_refs)
     clips = wait_for_clips(client, refs, timeout=timeout, on_progress=on_progress) if refs else []
-    if title:
-        for i, clip in enumerate(clips):
-            t = title if len(clips) == 1 else f"{title} ({i + 1})"
-            try:
-                client.update_clip(clip["id"], title=t)
-                clip["title"] = t
-            except ApiError:
-                pass
+    _set_titles(client, clips, title)
+    return GenerationResult(conversation_id=conversation_id, job_ids=job_ids, clips=clips)
+
+
+def uses_song_plan(model: str) -> bool:
+    """Lyria 4 and later generate from a song plan; Lyria 3.x uses ``audio__create_song``."""
+    return not model.strip().lower().startswith("lyria 3")
+
+
+def _set_titles(client: FlowMusicClient, clips: list[dict], title: str | None) -> None:
+    if not title:
+        return
+    for i, clip in enumerate(clips):
+        t = title if len(clips) == 1 else f"{title} ({i + 1})"
+        if clip.get("title") == t:
+            continue
+        try:
+            client.update_clip(clip["id"], title=t)
+            clip["title"] = t
+        except ApiError:
+            pass
+
+
+def song_plan_args(sound_prompt: str, *, lyrics: str | None = None, instrumental: bool = False,
+                   title: str | None = None) -> dict:
+    """``lyria__write_song_plan`` args, as the web app's compose panel builds them."""
+    intent = ", ".join(p for p in (sound_prompt.strip(), "instrumental, no vocals" if instrumental else "") if p)
+    has_lyrics = bool(lyrics and lyrics.strip()) and not instrumental
+    args: dict[str, Any] = {
+        "user_intent": intent or ("A song with these lyrics" if has_lyrics else "A new song"),
+        "reference_clip_ids": [],
+        "region_edits": [],
+    }
+    if has_lyrics:
+        args["lyrics"] = lyrics
+    if title and title.strip():
+        args["title"] = title.strip()
+    return args
+
+
+def _direct_song_plan(
+    client: FlowMusicClient,
+    sound_prompt: str,
+    *,
+    count: int,
+    title: str | None,
+    lyrics: str | None,
+    instrumental: bool,
+    conversation_id: str | None,
+    model: str,
+    timeout: float,
+    on_progress: ProgressFn | None,
+) -> GenerationResult:
+    args = song_plan_args(sound_prompt, lyrics=lyrics, instrumental=instrumental, title=title)
+    job = client.send_tool_call("lyria__write_song_plan", args, conversation_id=conversation_id, model=model)
+    job_ids = [job]
+    outcome = run_job(client, job, on_progress)
+    conversation_id = outcome.conversation_id or conversation_id
+    plan_id = None
+    for tr in outcome.tool_returns:
+        c = tr.get("content")
+        if isinstance(c, dict) and isinstance(c.get("song_plan_id"), str):
+            plan_id = c["song_plan_id"]
+    if not plan_id:
+        _raise_failure("lyria__write_song_plan returned no song plan: "
+                       + ("; ".join(str(f) for f in outcome.failures) or outcome.text or "no details"))
+    refs: list[dict] = []
+    for _ in range(count):  # each take renders the same plan with a fresh seed
+        job = client.send_tool_call("lyria__generate_song", {"song_plan_id": plan_id, "prompt_strength": 1},
+                                    conversation_id=conversation_id, model=model)
+        job_ids.append(job)
+        outcome = run_job(client, job, on_progress)
+        conversation_id = outcome.conversation_id or conversation_id
+        if not outcome.clip_refs and outcome.failures:
+            _raise_failure("; ".join(str(f) for f in outcome.failures))
+        refs.extend(outcome.clip_refs)
+    clips = wait_for_clips(client, refs, timeout=timeout, on_progress=on_progress) if refs else []
+    _set_titles(client, clips, title)
     return GenerationResult(conversation_id=conversation_id, job_ids=job_ids, clips=clips)
 
 

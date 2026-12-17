@@ -406,7 +406,7 @@ def gen_options(f):
 @click.argument("prompt")
 @gen_options
 @download_options
-@click.option("--direct", is_flag=True, help="EXPERIMENTAL: send PROMPT verbatim to the song tool (no LLM producer).")
+@click.option("--direct", is_flag=True, help="EXPERIMENTAL: skip the LLM producer and call the song tools directly.")
 @click.option("--count", "-n", default=1, show_default=True, help="Number of takes (only with --direct).")
 @click.option("--title", help="Song title (only with --direct).")
 @pass_ctx

@@ -1,0 +1,10 @@
+event: conversation_id
+data: {"id": "conv-0002"}
+
+data: {"parts": [{"tool_name": "lyria__write_song_plan", "args": {"title": "Night Drive", "lyrics": "[Verse]\nNeon on the highway", "user_intent": "minimal synthwave, 100 bpm", "region_edits": [], "reference_clip_ids": []}, "tool_call_id": "tc-plan", "id": null, "part_kind": "tool-call"}], "kind": "response"}
+
+data: {"parts": [{"tool_name": "lyria__write_song_plan", "content": {"focus": "", "title": "Night Drive", "lyrics": "[Verse]\nNeon on the highway", "song_plan_id": "plan-0001", "sound_prompt": "A minimal synthwave track with a warm analog bassline and airy male vocals."}, "tool_call_id": "tc-plan", "timestamp": "2026-12-17T17:59:56.243825Z", "part_kind": "tool-return"}], "kind": "request"}
+
+event: final
+data: {}
+

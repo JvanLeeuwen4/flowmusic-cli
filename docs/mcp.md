@@ -48,7 +48,7 @@ Generates song(s) from a description. It takes about 1–2 minutes, and the co-p
 | `prompt` | string | required | Genre, mood, instruments, tempo, vocals |
 | `lyrics` | string | null | Full lyrics; `[Verse]`/`[Chorus]` markers recommended |
 | `instrumental` | bool | false | |
-| `model` | string | `Lyria 3.5` | |
+| `model` | string | `Lyria 4` | |
 | `download` | bool | true | Save the files locally |
 | `out_dir` | string | `~/Music/flowmusic-cli/<date>` | |
 | `format` | `wav` / `m4a` / `both` | `wav` | |

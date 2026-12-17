@@ -61,7 +61,7 @@ Sends PROMPT to the Flow Music co-producer, waits until the audio has rendered, 
 | `--instrumental` | | Ask for an instrumental (no vocals). |
 | `-a, --audio FILE\|CLIP_ID` | | Attach audio: a local file (uploaded first, max 4 min / 40 MB) or an existing clip id. Repeatable. |
 | `--remove-vocals` | | When an upload needs it, strip the vocals. Not available in every region; see [troubleshooting](troubleshooting.md#uploads-with-vocals). |
-| `-m, --model NAME` | `Lyria 3.5` | Model, from `fmusic models`. |
+| `-m, --model NAME` | `Lyria 4` | Model, from `fmusic models`. |
 | `--no-wait` | | Submit and exit immediately; prints the job id. |
 | `--timeout SECONDS` | `600` | Maximum wait for rendering. |
 | `-o, --out DIR` | `~/Music/flowmusic-cli/<date>` | Download folder. When set, files go directly into DIR. |
@@ -70,7 +70,7 @@ Sends PROMPT to the Flow Music co-producer, waits until the audio has rendered, 
 | `--no-download` | | Only print the clips; download later with `clips download`. |
 | `--loop` | | Game music: ask for a loopable song and also write a seamless `<name>_loop` file. Needs the `[game]` extra; see [loop](#loop). |
 | `--loop-format ogg\|wav\|both` | `ogg` | Format of the loop file. |
-| `--direct` | | **Experimental.** Skip the co-producer and send PROMPT unchanged to the song model. |
+| `--direct` | | **Experimental.** Skip the co-producer and send PROMPT unchanged to the song model (Lyria 4: as the song-plan intent, Lyria 3.5: as the sound prompt). |
 | `-n, --count N` | `1` | Number of takes. Only with `--direct`. |
 | `--title TEXT` | | Song title. Only with `--direct`. |
 
@@ -236,9 +236,9 @@ With `--json`, stdout contains exactly one JSON object.
       "op_type": "audio__create_song",
       "conversation_id": "95a7e360-…",
       "created_at": "2026-11-04T16:36:12Z",
-      "wav_url": "https://storage.googleapis.com/…wav",
-      "audio_url": "https://storage.googleapis.com/…m4a",
-      "image_url": "https://storage.googleapis.com/…jpg",
+      "wav_url": "https://media.flowmusic.app/clips/…wav",
+      "audio_url": "https://media.flowmusic.app/clips/…m4a",
+      "image_url": "https://media.flowmusic.app/assets/…jpg",
       "web_url": "https://www.flowmusic.app/song/5fe4fd40-…",
       "files": ["/home/me/Music/flowmusic-cli/2026-11-04/analog-drift_5fe4fd40.wav", "…json"]
     }
