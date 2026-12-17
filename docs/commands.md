@@ -20,6 +20,7 @@ fmusic [--json] [--profile NAME] <command> [options]
 - [auth](#auth): sign in, status, refresh, logout, import
 - [generate](#generate): make songs
 - [chat](#chat): continue a conversation
+- [edit](#edit): cover, extend or replace a section of a clip (Lyria 4)
 - [clips](#clips): list, show, download, rename, delete
 - [stems](#stems): split into vocals, drums, bass, other
 - [upload](#upload): upload your own audio
@@ -105,6 +106,42 @@ fmusic chat 95a7e360-… "now a half-time version" --format m4a
 ```
 
 You can find the conversation id in the output of `generate` (`continue with: …`), in its JSON (`data.conversation_id`), or with `fmusic conversations list`.
+
+---
+
+## edit
+
+```text
+fmusic edit cover   CLIP_ID [-i INSTRUCTION] [--strength 0.5]       [options]
+fmusic edit extend  CLIP_ID [-i INSTRUCTION] [--seconds 30] [--from TIME] [options]
+fmusic edit replace CLIP_ID [-i INSTRUCTION] --section START-END…   [options]
+```
+
+These are Lyria 4 edits of an existing clip, the same as the web app's Editor. Each one makes a new clip and leaves the original as it is. There's no co-producer in between: you pick the operation yourself. If you'd rather describe the change in words, use [chat](#chat). Times are seconds (`75`) or `m:ss` (`1:15`).
+
+| Command | What it does |
+|---|---|
+| `cover` | Re-makes the whole clip in another style and keeps the song (melody, lyrics, structure). `--strength` (0–1, default 0.5) sets how far it may move away from the original. |
+| `extend` | Adds `--seconds` (default 30). Without `--from`, the new part starts 2 s before the end for a smooth join. With `--from 1:30`, everything after 1:30 is re-made and extended. |
+| `replace` | Re-makes the `--section`s and keeps the rest. Repeat `--section` for several parts. |
+
+Shared options:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `-i, --instruction TEXT` | | What to change, for example "as a jazz trio" or "a guitar solo here". |
+| `--title TEXT` | chosen by Flow Music | Title for the new clip(s). |
+| `-n, --count N` | `1` | Number of takes. |
+| `-m, --model NAME` | `Lyria 4` | Must be Lyria 4 or later. |
+| `--conversation ID` | the clip's own | Conversation the edit is added to. |
+| `--timeout SECONDS` | `600` | Maximum wait for rendering. |
+| `-o, --out DIR`, `--format wav\|m4a\|both`, `--no-download` | | As for [generate](#generate). |
+
+```bash
+fmusic edit cover 9f6d4dad-… -i "as a laid-back bossa nova with nylon guitar"
+fmusic edit extend 9f6d4dad-… --seconds 20 -i "end with a big final chorus"
+fmusic edit replace 9f6d4dad-… --section 0:10-0:20 -i "a short electric guitar solo here"
+```
 
 ---
 

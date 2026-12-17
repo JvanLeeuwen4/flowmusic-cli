@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "flowmusic-cli"
-version = "0.2.0"
+version = "0.3.0"
 description = "Unofficial command-line client for Google Flow Music (flowmusic.app, Lyria) — generate, download and manage songs from your terminal."
 readme = "README.md"
 license = "MIT"

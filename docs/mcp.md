@@ -65,6 +65,25 @@ Sends a follow-up in an existing conversation, for example "make it faster", "ex
 
 **Returns:** the same as `fmusic_generate`.
 
+### `fmusic_edit`
+
+Edits an existing clip with Lyria 4 and makes a new clip (see [`fmusic edit`](commands.md#edit)). It takes about 1–2 minutes.
+
+| Parameter | Type | Default | Notes |
+|---|---|---|---|
+| `clip_id` | string | required | |
+| `kind` | `cover` / `extend` / `replace` | required | |
+| `instruction` | string | null | What to change, e.g. "as a jazz trio" |
+| `strength` | number | 0.5 | `cover` only: 0–1, higher means freer |
+| `extend_seconds` | number | 30 | `extend` only |
+| `extend_from` | string | 2 s before the end | `extend` only: `"1:30"` or `"90"` |
+| `sections` | string[] | | `replace` only: e.g. `["0:45-1:05"]` |
+| `title` | string | null | |
+| `count` | int | 1 | Number of takes |
+| `download`, `out_dir`, `format` | | | As for `fmusic_generate` |
+
+**Returns:** the same as `fmusic_generate`.
+
 ### `fmusic_list_clips`
 
 Lists the user's clips, newest first.

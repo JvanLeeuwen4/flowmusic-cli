@@ -22,6 +22,7 @@ fmusic --json generate "<genre, mood, instruments, tempo, vocals>" [--lyrics FIL
 - The output is `data.clips[]`, each with `title`, `duration_s`, `sound_prompt`, `files[]` (local paths) and `id`, plus `data.conversation_id`.
 - If `data.clips` is empty, the producer asked a question (`data.message`). Answer it with `fmusic chat`.
 - The default model is Lyria 4; `-m "Lyria 3.5"` picks the previous one.
+- To edit an existing clip (Lyria 4): `fmusic --json edit cover <clip_id> -i "as a jazz trio"`, `fmusic --json edit extend <clip_id> --seconds 30`, or `fmusic --json edit replace <clip_id> --section 0:45-1:05 -i "a guitar solo here"`. Each edit makes a new clip; the original stays.
 - To skip the chat (exact lyrics and title, a set number of takes with `-n`), add `--direct` (experimental). For a prompt with no LLM rewriting at all, also add `-m "Lyria 3.5"`.
 
 ## Game music (seamless loops)

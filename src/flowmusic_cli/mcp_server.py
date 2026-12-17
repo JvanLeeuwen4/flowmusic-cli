@@ -91,6 +91,28 @@ def build_server(profile: str | None = None):
 
     @server.tool()
     @safe
+    def fmusic_edit(clip_id: str, kind: str, instruction: str | None = None, strength: float | None = None,
+                    extend_seconds: float | None = None, extend_from: str | None = None,
+                    sections: list[str] | None = None, title: str | None = None, count: int = 1,
+                    download: bool = True, out_dir: str | None = None, format: str = "wav") -> dict:
+        """Edit an existing clip with Lyria 4. kind is one of:
+        - "cover": re-make the whole clip in another style (instruction, e.g. "as a jazz trio";
+          strength 0-1, default 0.5, higher = freer).
+        - "extend": make it longer by extend_seconds (default 30), continuing from 2 s before the end, or
+          from extend_from ("1:30" or "90") to re-do the rest.
+        - "replace": re-make sections, e.g. sections=["0:45-1:05"], and keep the rest.
+        Takes ~1-2 minutes. Returns the new clips (with local files when download=True)."""
+        with client() as c:
+            clip = c.get_clip(clip_id)
+            res = gen.edit_song(
+                c, clip, kind, instruction=instruction, strength=strength, extend_s=extend_seconds,
+                extend_from_s=gen.parse_time(extend_from) if extend_from else None,
+                sections=[gen.parse_section(s) for s in sections] if sections else None,
+                title=title, count=count)
+            return _finish(res, download, out_dir, format)
+
+    @server.tool()
+    @safe
     def fmusic_list_clips(limit: int = 20, offset: int = 0) -> list[dict]:
         """List the user's songs (newest first)."""
         with client() as c:

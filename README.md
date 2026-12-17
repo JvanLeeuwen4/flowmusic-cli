@@ -68,6 +68,14 @@ If you want more control without the co-producer, use the **experimental** `--di
 fmusic generate "minimal techno, 126 bpm, hypnotic" --direct -n 2 --title "Night Drive"
 ```
 
+To edit a song you already have, use `fmusic edit` (Lyria 4). Each edit makes a new clip and keeps the original:
+
+```bash
+fmusic edit cover <clip_id> -i "as a bossa nova trio"        # same song, another style
+fmusic edit extend <clip_id> --seconds 30                     # make it longer
+fmusic edit replace <clip_id> --section 0:45-1:05 -i "a guitar solo here"
+```
+
 ## Game music: seamless loops
 
 Lyria songs have an intro and a real ending, so looping the raw file jumps from the final chord straight back to the start. `--loop` fixes that:

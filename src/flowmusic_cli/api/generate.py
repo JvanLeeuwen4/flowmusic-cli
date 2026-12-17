@@ -398,7 +398,25 @@ def _direct_song_plan(
     on_progress: ProgressFn | None,
 ) -> GenerationResult:
     args = song_plan_args(sound_prompt, lyrics=lyrics, instrumental=instrumental, title=title)
-    job = client.send_tool_call("lyria__write_song_plan", args, conversation_id=conversation_id, model=model)
+    return _render_plan(client, args, count=count, title=title, conversation_id=conversation_id, model=model,
+                        timeout=timeout, on_progress=on_progress)
+
+
+def _render_plan(
+    client: FlowMusicClient,
+    plan_args: dict,
+    *,
+    prompt_strength: float = 1,
+    instruction: str | None = None,
+    count: int = 1,
+    title: str | None = None,
+    conversation_id: str | None = None,
+    model: str = DEFAULT_MODEL,
+    timeout: float = 600,
+    on_progress: ProgressFn | None = None,
+) -> GenerationResult:
+    """``lyria__write_song_plan`` once, then ``lyria__generate_song`` ``count`` times."""
+    job = client.send_tool_call("lyria__write_song_plan", plan_args, conversation_id=conversation_id, model=model)
     job_ids = [job]
     outcome = run_job(client, job, on_progress)
     conversation_id = outcome.conversation_id or conversation_id
@@ -410,9 +428,12 @@ def _direct_song_plan(
     if not plan_id:
         _raise_failure("lyria__write_song_plan returned no song plan: "
                        + ("; ".join(str(f) for f in outcome.failures) or outcome.text or "no details"))
+    gen_args: dict[str, Any] = {"song_plan_id": plan_id, "prompt_strength": prompt_strength}
+    if instruction:
+        gen_args["instruction"] = instruction
     refs: list[dict] = []
     for _ in range(count):  # each take renders the same plan with a fresh seed
-        job = client.send_tool_call("lyria__generate_song", {"song_plan_id": plan_id, "prompt_strength": 1},
+        job = client.send_tool_call("lyria__generate_song", dict(gen_args),
                                     conversation_id=conversation_id, model=model)
         job_ids.append(job)
         outcome = run_job(client, job, on_progress)
@@ -423,6 +444,136 @@ def _direct_song_plan(
     clips = wait_for_clips(client, refs, timeout=timeout, on_progress=on_progress) if refs else []
     _set_titles(client, clips, title)
     return GenerationResult(conversation_id=conversation_id, job_ids=job_ids, clips=clips)
+
+
+# Lyria 4 edits of an existing clip (the web app's Editor: cover / extend / replace section).
+EDIT_KINDS = ("cover", "extend", "replace")
+EDIT_LABELS = {"cover": "Cover song", "extend": "Extend audio", "replace": "Replace section"}
+DEFAULT_COVER_STRENGTH = 0.5
+MIN_COVER_STRENGTH = 0.01
+DEFAULT_EXTEND_S = 30.0
+EXTEND_OVERLAP_S = 2.0  # without an explicit start, an extension re-renders the last 2 s for a smooth join
+
+
+def clip_duration(clip: dict) -> float | None:
+    d = clip.get("duration")
+    v = d.get("value") if isinstance(d, dict) else d
+    try:
+        return float(v) if v is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def edit_plan(
+    kind: str,
+    clip_id: str,
+    *,
+    duration_s: float | None = None,
+    instruction: str | None = None,
+    strength: float | None = None,
+    extend_s: float | None = None,
+    extend_from_s: float | None = None,
+    sections: list[tuple[float, float]] | None = None,
+    title: str | None = None,
+) -> tuple[dict, float]:
+    """``(lyria__write_song_plan args, prompt_strength)`` for an edit, as the web Editor builds them."""
+    if kind not in EDIT_KINDS:
+        raise UsageError(f"Unknown edit kind {kind!r}; use one of {', '.join(EDIT_KINDS)}.")
+    instruction = (instruction or "").strip() or None
+    strength_out = 1.0
+    if kind == "cover":
+        s = DEFAULT_COVER_STRENGTH if strength is None else float(strength)
+        if not 0 <= s <= 1:
+            raise UsageError("--strength must be between 0 and 1.")
+        strength_out = max(s, MIN_COVER_STRENGTH)
+        regions: list[dict] = []
+    elif kind == "extend":
+        length = DEFAULT_EXTEND_S if extend_s is None else float(extend_s)
+        if length <= 0:
+            raise UsageError("--seconds must be > 0.")
+        start = extend_from_s
+        if start is None:
+            if duration_s is None:
+                raise UsageError("The clip's duration is unknown; pass --from.")
+            start = max(0.0, duration_s - EXTEND_OVERLAP_S)
+        if start < 0:
+            raise UsageError("--from must be >= 0.")
+        regions = [{"start_s": float(start), "end_s": float(start) + length}]
+    else:
+        if not sections:
+            raise UsageError("replace needs at least one --section START-END.")
+        regions = []
+        for a, b in sorted(sections):
+            if a < 0 or b <= a:
+                raise UsageError(f"Invalid section {a}-{b}: start must be >= 0 and before the end.")
+            if duration_s is not None and a >= duration_s:
+                raise UsageError(f"Section {a}-{b} starts after the end of the clip ({duration_s:.1f} s).")
+            regions.append({"start_s": float(a), "end_s": float(b)})
+    args: dict[str, Any] = {
+        "user_intent": instruction or EDIT_LABELS[kind],
+        "reference_clip_ids": [clip_id],
+        "region_edits": regions,
+    }
+    if title and title.strip():
+        args["title"] = title.strip()
+    return args, strength_out
+
+
+def edit_song(
+    client: FlowMusicClient,
+    clip: dict,
+    kind: str,
+    *,
+    instruction: str | None = None,
+    strength: float | None = None,
+    extend_s: float | None = None,
+    extend_from_s: float | None = None,
+    sections: list[tuple[float, float]] | None = None,
+    title: str | None = None,
+    count: int = 1,
+    conversation_id: str | None = None,
+    model: str = DEFAULT_MODEL,
+    timeout: float = 600,
+    on_progress: ProgressFn | None = None,
+) -> GenerationResult:
+    """Cover, extend or replace sections of an existing clip with Lyria 4.
+
+    The edit goes into the clip's own conversation unless ``conversation_id`` is given.
+    """
+    if count < 1:
+        raise UsageError("--count must be >= 1")
+    if not uses_song_plan(model):
+        raise UsageError(f"Cover/extend/replace need Lyria 4 or later, not {model!r}.")
+    plan_args, prompt_strength = edit_plan(
+        kind, clip["id"], duration_s=clip_duration(clip), instruction=instruction, strength=strength,
+        extend_s=extend_s, extend_from_s=extend_from_s, sections=sections, title=title)
+    conv = conversation_id or (clip.get("operation") or {}).get("conversation_id")
+    return _render_plan(client, plan_args, prompt_strength=prompt_strength,
+                        instruction=(instruction or "").strip() or None, count=count, title=title,
+                        conversation_id=conv, model=model, timeout=timeout, on_progress=on_progress)
+
+
+def parse_time(value: str) -> float:
+    """``75``, ``75.5``, ``1:15`` or ``1:02:03`` → seconds."""
+    text = str(value).strip()
+    try:
+        parts = [float(p) for p in text.split(":")]
+    except ValueError:
+        raise UsageError(f"Invalid time {value!r}; use seconds (75) or m:ss (1:15).") from None
+    if not parts or len(parts) > 3 or any(p < 0 for p in parts):
+        raise UsageError(f"Invalid time {value!r}; use seconds (75) or m:ss (1:15).")
+    secs = 0.0
+    for p in parts:
+        secs = secs * 60 + p
+    return secs
+
+
+def parse_section(value: str) -> tuple[float, float]:
+    """``1:00-1:15`` or ``60-75`` → ``(60.0, 75.0)``."""
+    a, sep, b = str(value).partition("-")
+    if not sep:
+        raise UsageError(f"Invalid section {value!r}; use START-END, e.g. 1:00-1:15.")
+    return parse_time(a), parse_time(b)
 
 
 def upload_audio(

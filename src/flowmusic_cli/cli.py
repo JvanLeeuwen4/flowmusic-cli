@@ -464,6 +464,99 @@ def chat_cmd(ctx: Ctx, conversation_id, message, lyrics, instrumental, model, au
     _print_result(ctx, res, downloads)
 
 
+# --------------------------------------------------------------------- edit
+@main.group()
+def edit():
+    """Lyria 4 edits of an existing clip: cover, extend, replace a section."""
+
+
+def edit_options(f):
+    return _apply(f, [
+        click.option("--instruction", "-i", help="What to change, e.g. 'as a jazz trio' or 'add a guitar solo'."),
+        click.option("--title", help="Title for the new clip(s)."),
+        click.option("--count", "-n", default=1, show_default=True, help="Number of takes."),
+        click.option("--model", "-m", default=DEFAULT_MODEL, show_default=True,
+                     help="Song-plan model (Lyria 4 or later)."),
+        click.option("--conversation", "conversation_id",
+                     help="Conversation to add the edit to (default: the clip's own)."),
+        click.option("--timeout", default=600, show_default=True, help="Max seconds to wait for audio."),
+        click.option("--out", "-o", "out_opt", type=click.Path(file_okay=False),
+                     help="Output directory (default: Music/flowmusic-cli/<date>)."),
+        click.option("--format", "fmt", type=click.Choice(["wav", "m4a", "both"]), default="wav",
+                     show_default=True, help="Audio format to download."),
+        click.option("--no-download", is_flag=True, help="Don't download, just print the clips."),
+    ])
+
+
+def _run_edit(ctx: Ctx, clip_id: str, kind: str, opts: dict, **kw) -> None:
+    on = _progress_printer(ctx)
+    with ctx.client() as c:
+        clip = c.get_clip(clip_id)
+        res = gen.edit_song(c, clip, kind, instruction=opts["instruction"], title=opts["title"],
+                            count=opts["count"], model=opts["model"], conversation_id=opts["conversation_id"],
+                            timeout=opts["timeout"], on_progress=on, **kw)
+        downloads = None if (opts["no_download"] or not res.clips) else _download_all(
+            ctx, res.clips, opts["out_opt"], opts["fmt"], False)
+    _print_result(ctx, res, downloads)
+
+
+@edit.command("cover")
+@click.argument("clip_id")
+@click.option("--strength", type=float, default=gen.DEFAULT_COVER_STRENGTH, show_default=True,
+              help="How far the cover may move from the original (0-1; higher = freer).")
+@edit_options
+@pass_ctx
+@handle_errors
+def edit_cover(ctx: Ctx, clip_id, strength, **opts):
+    """Re-make a whole clip in another style, keeping the song.
+
+    \b
+    Examples:
+      fmusic edit cover <clip_id> -i "as a bossa nova trio"
+      fmusic edit cover <clip_id> -i "8-bit chiptune" --strength 0.8 -n 2
+    """
+    _run_edit(ctx, clip_id, "cover", opts, strength=strength)
+
+
+@edit.command("extend")
+@click.argument("clip_id")
+@click.option("--seconds", "-s", type=float, default=gen.DEFAULT_EXTEND_S, show_default=True,
+              help="How much to add.")
+@click.option("--from", "from_", metavar="TIME",
+              help="Where the new part starts (seconds or m:ss; default: 2 s before the end).")
+@edit_options
+@pass_ctx
+@handle_errors
+def edit_extend(ctx: Ctx, clip_id, seconds, from_, **opts):
+    """Make a clip longer (continue it, or re-do it from a point on).
+
+    \b
+    Examples:
+      fmusic edit extend <clip_id> --seconds 60
+      fmusic edit extend <clip_id> --from 1:30 --seconds 45 -i "build to a big final chorus"
+    """
+    _run_edit(ctx, clip_id, "extend", opts, extend_s=seconds,
+              extend_from_s=gen.parse_time(from_) if from_ else None)
+
+
+@edit.command("replace")
+@click.argument("clip_id")
+@click.option("--section", "sections", multiple=True, required=True, metavar="START-END",
+              help="Part to re-make, e.g. 1:00-1:15 or 60-75. Repeatable.")
+@edit_options
+@pass_ctx
+@handle_errors
+def edit_replace(ctx: Ctx, clip_id, sections, **opts):
+    """Re-make one or more sections of a clip and keep the rest.
+
+    \b
+    Examples:
+      fmusic edit replace <clip_id> --section 0:45-1:05 -i "a guitar solo here"
+      fmusic edit replace <clip_id> --section 0:00-0:10 --section 2:30-2:45
+    """
+    _run_edit(ctx, clip_id, "replace", opts, sections=[gen.parse_section(s) for s in sections])
+
+
 # -------------------------------------------------------------------- clips
 @main.group()
 def clips():

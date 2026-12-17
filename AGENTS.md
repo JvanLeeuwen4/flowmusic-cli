@@ -49,5 +49,7 @@ server.json           MCP Registry metadata
 
 ## Releasing
 
-1. Bump `version` in `pyproject.toml`, `src/flowmusic_cli/__init__.py`, `server.json` (twice) and `.claude-plugin/plugin.json`.
-2. `git tag vX.Y.Z && git push --tags`. CI runs the tests, publishes to PyPI (trusted publishing), then publishes `server.json` to the MCP Registry.
+1. Bump `version` in `pyproject.toml`, `src/flowmusic_cli/__init__.py`, `server.json` (twice) and `.claude-plugin/plugin.json`, then run `uv lock`.
+2. Add a section to `CHANGELOG.md` (Added / Changed / Fixed, plus anything users must do differently).
+3. `git tag vX.Y.Z && git push --tags`. CI runs the tests, publishes to PyPI (trusted publishing), then publishes `server.json` to the MCP Registry.
+4. Create the GitHub release from the changelog section: `gh release create vX.Y.Z --title vX.Y.Z --notes-file <section>`.

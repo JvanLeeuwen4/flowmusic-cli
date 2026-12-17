@@ -47,7 +47,12 @@ POST /producer/tool-call  {conversation_id, part:{tool_name, args, tool_call_id,
   → {job_id}   (stream emits whole `message` events instead of `part` events)
 ```
 
-- **Lyria 4** (the web app's compose panel). `lyria__write_song_plan {user_intent, lyrics?, title?, reference_clip_ids: [], region_edits: []}` returns `{song_plan_id, sound_prompt, title, lyrics, focus}`: the server expands the intent into a full sound prompt and tidies the lyrics. Then `lyria__generate_song {song_plan_id, prompt_strength: 1, seed?}` renders it and returns `{clip_id, operation_id, title, song_plan_id, estimated_time}`. `fmusic` puts `instrumental, no vocals` in the intent and leaves out the lyrics for `--instrumental`. For `-n N` it renders the same plan N times; each take gets a fresh seed. Cover, extend and replace edits use the same two tools with `reference_clip_ids` and `region_edits`; `fmusic` doesn't call them that way yet.
+- **Lyria 4** (the web app's compose panel). `lyria__write_song_plan {user_intent, lyrics?, title?, reference_clip_ids: [], region_edits: []}` returns `{song_plan_id, sound_prompt, title, lyrics, focus}`: the server expands the intent into a full sound prompt and tidies the lyrics. Then `lyria__generate_song {song_plan_id, prompt_strength: 1, seed?}` renders it and returns `{clip_id, operation_id, title, song_plan_id, estimated_time}`. `fmusic` puts `instrumental, no vocals` in the intent and leaves out the lyrics for `--instrumental`. For `-n N` it renders the same plan N times; each take gets a fresh seed.
+- **Lyria 4 edits** (`fmusic edit`, the web app's Editor) use the same two tools with `reference_clip_ids: [<clip id>]`. `user_intent` is the instruction, or the label `Cover song` / `Extend audio` / `Replace section` when there is none. The instruction also goes to `lyria__generate_song` as `instruction`.
+  - **Cover:** `region_edits: []`, `prompt_strength` = strength (default 0.5, minimum 0.01).
+  - **Extend:** one region `{start_s: from, end_s: from + seconds}` that runs past the end of the clip. Without an explicit start, the web app uses `duration − 2 s`.
+  - **Replace:** one region per section, all inside the clip. A region past the end counts as an extension.
+  - Extend and replace use `prompt_strength: 1`. The new clip gets its own `clip_id`; the original stays as it is.
 - **Lyria 3.x** (`-m "Lyria 3.5" --direct`). Lyrics are first registered with `lyrics__register {lyrics}`, which returns a `lyrics_id`. Then `audio__create_song {sound_prompt, lyrics_id}` is called with the prompt verbatim. A `title` argument is rejected, so `fmusic` renames the clip afterwards.
 
 ### Uploads
